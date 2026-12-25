@@ -1,5 +1,6 @@
 """Gives video files from an inbox clean names and sorts them into series and everything else."""
 
+import errno
 import re
 import shutil
 import sys
@@ -56,6 +57,24 @@ def find_videos(folder: Path) -> list[Path]:
     )
 
 
+def transfer(source: Path, target: Path) -> None:
+    """Renames a file. On its way to another drive it has a hidden name, so nothing ever finds half a video."""
+    try:
+        source.rename(target)
+    except OSError as error:
+        if error.errno != errno.EXDEV:
+            raise
+        before = source.stat()
+        partial = target.with_name(f".{target.name}.partial")
+        shutil.copy2(source, partial)
+        after = source.stat()
+        if (after.st_size, after.st_mtime_ns) != (before.st_size, before.st_mtime_ns) or partial.stat().st_size != after.st_size:
+            partial.unlink()
+            raise OSError("it changed while it was copied") from None
+        partial.rename(target)
+        source.unlink()
+
+
 def move(source: Path, target: Path, dry_run: bool) -> bool:
     """Moves a file without ever replacing an existing one."""
     if target.exists():
@@ -64,7 +83,7 @@ def move(source: Path, target: Path, dry_run: bool) -> bool:
     log.info(f"{'Would move' if dry_run else 'Moving'} {source.name} to {target}")
     if not dry_run:
         target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.move(source, target)
+        transfer(source, target)
     return True
 
 

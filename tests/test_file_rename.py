@@ -1,4 +1,7 @@
+import errno
+import shutil
 from pathlib import Path
+from unittest import mock
 
 from common import JobError
 from file_rename import Settings, main, new_path
@@ -36,6 +39,28 @@ class FileRenameTest(JobTestCase):
             "inbox/.a.mkv", "inbox/copying.mkv", "inbox/notes.txt", "other/Movie (720p).mp4",
             "series/Show/Show S01E01.mkv", "series/Show/Show S01E02.mkv", "series/Single S01E01.mkv",
         ])
+
+    def test_another_drive(self):
+        rename = Path.rename
+
+        def rename_on_one_drive(source, target):
+            if source.parent != target.parent:
+                raise OSError(errno.EXDEV, "other drive")
+            return rename(source, target)
+
+        self.create("inbox/movie.mkv", b"video")
+        with mock.patch.object(Path, "rename", rename_on_one_drive):
+            main(self.settings, dry_run=False)
+            self.assertEqual(self.files(), ["other/Movie.mkv"])
+            self.assertEqual((self.settings.other / "Movie.mkv").read_bytes(), b"video")
+
+            # A video that is still growing stays where it is
+            growing = self.create("inbox/growing.mkv")
+            copy = shutil.copy2
+            with mock.patch("shutil.copy2", lambda source, target: (copy(source, target), growing.write_bytes(b"more"))):
+                with self.assertRaises(JobError):
+                    main(self.settings, dry_run=False)
+        self.assertEqual(self.files(), ["inbox/growing.mkv", "other/Movie.mkv"])
 
     def test_never_replaces_files(self):
         self.create("inbox/movie.mkv", b"new")
