@@ -62,8 +62,11 @@ def write_status(job: str, state: str, message: str) -> None:
     status_file(job).write_text(json.dumps(status) + "\n", encoding="utf-8")
 
 
-def run(script: str, settings_class: type, task: Callable[..., str], argv: list[str] | None = None) -> int:
-    """Runs task(settings, dry_run) once and returns the exit code. The task returns a short summary."""
+def run(script: str, settings_class: type, task: Callable[..., str], argv: list[str] | None = None,
+        lock: str | None = None) -> int:
+    """Runs task(settings, dry_run) once and returns the exit code. The task returns a short summary.
+
+    Jobs with the same lock file never run at the same time, the default is the script itself."""
     job = Path(script).stem
     parser = argparse.ArgumentParser(prog=f"{job}.py", description=sys.modules[task.__module__].__doc__)
     parser.add_argument("--config", type=Path, default=BASE_DIR / "config.toml")
@@ -74,10 +77,10 @@ def run(script: str, settings_class: type, task: Callable[..., str], argv: list[
     level = logging.DEBUG if args.dry_run or sys.stdout.isatty() else logging.INFO
     logging.basicConfig(level=level, format=f"%(asctime)s {job} %(levelname)s %(message)s", stream=sys.stdout)
 
-    # The script itself serves as lock file, so there is nothing to create, clean up or own
-    with open(script, encoding="utf-8") as lock:
+    # A script serves as lock file, so there is nothing to create, clean up or own
+    with open(lock or script, encoding="utf-8") as lock_file:
         try:
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            fcntl.flock(lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             log.info("Still running, skipping this start")
             return 0

@@ -8,6 +8,7 @@ import common
 import drive_manager
 import file_rename
 import health_check
+import local_inbox
 import video_cleanup
 from tests.helpers import JobTestCase
 
@@ -36,7 +37,7 @@ class CommonTest(JobTestCase):
 
     def test_example_config_fits_all_jobs(self):
         example = common.BASE_DIR / "config.example.toml"
-        for job in (drive_manager, file_rename, health_check, video_cleanup):
+        for job in (drive_manager, file_rename, health_check, local_inbox, video_cleanup):
             settings = common.load_settings(example, job.__name__, job.Settings)
             self.assertIsInstance(settings, job.Settings)
         self.assertIsInstance(settings.folders[0], Path)
@@ -66,4 +67,12 @@ class CommonTest(JobTestCase):
         with open(self.script) as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             self.assertEqual(self.run_job(task), 0)
+        task.assert_not_called()
+
+    def test_jobs_can_share_a_lock(self):
+        task = mock.Mock()
+        other = self.create("other_job.py")
+        with open(other) as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            self.assertEqual(common.run(str(self.script), Settings, task, ["--config", str(self.config)], lock=str(other)), 0)
         task.assert_not_called()

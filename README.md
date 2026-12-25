@@ -5,6 +5,7 @@ A collection of scripts that keep my home server (a Raspberry Pi with a NAS) tid
 | Script | What it does |
 | --- | --- |
 | [`file_rename.py`](file_rename.py) | Gives videos from an inbox clean names and sorts them into series and everything else |
+| [`local_inbox.py`](local_inbox.py) | Does the same every minute for an inbox on the server itself |
 | [`video_cleanup.py`](video_cleanup.py) | Finds broken videos and moves them to a quarantine folder |
 | [`drive_manager.py`](drive_manager.py) | Deletes the oldest files of a folder until enough space is free |
 | [`backup.sh`](backup.sh) | Writes a verified image of the system disk to the NAS |
@@ -40,6 +41,7 @@ Adjust the paths in `config.toml` and remove the sections of jobs you do not use
 
 ```sh
 python3 file_rename.py --dry-run
+python3 local_inbox.py --dry-run
 python3 video_cleanup.py --dry-run
 python3 drive_manager.py --dry-run
 ```
@@ -87,6 +89,10 @@ All jobs have this in common:
 | `some.movie.2019.1080p.mkv` | `Some Movie 2019 (1080p).mkv` in `other` |
 
 Existing files are never replaced. A series gets its own folder from the second episode on.
+
+### local_inbox.py
+
+Sorts like `file_rename.py`, but from a folder on the server. It only looks at the NAS when there is a finished video, so it can run every minute without keeping the drive awake. While a video is copied it has a hidden name on the NAS. Videos that already exist there end up in `duplicates`.
 
 ### video_cleanup.py
 

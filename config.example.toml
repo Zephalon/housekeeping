@@ -15,6 +15,14 @@ other = "/media/nas/video/library"
 # min_age_seconds = 15               # skip files that are still being copied
 # unknown_series = "Unknown Series"  # used if there is no name in front of the episode number
 
+[local_inbox]                        # a second inbox on this machine, for a job that runs every minute
+inbox = "/home/pi/inbox"
+series = "/media/nas/video/series"
+other = "/media/nas/video/library"
+# duplicates = "_duplicates"         # folder in the inbox for videos that already exist on the NAS
+# min_age_seconds = 15
+# unknown_series = "Unknown Series"
+
 [video_cleanup]
 folders = ["/media/nas/video/library"]
 quarantine = "/media/nas/video/_quarantine"
@@ -31,7 +39,8 @@ quarantine = "/media/nas/video/_quarantine"
 # notify = ["/path/to/command"]      # gets the message as its last argument, but only if something changed
 
 [health_check.max_age_hours]         # report a job if its last run is older than this
-file_rename = 1
+file_rename = 10                     # does not run at night, see crontab.example
+local_inbox = 1
 drive_manager = 26
 video_cleanup = 26
 backup = 170
