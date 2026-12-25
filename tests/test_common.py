@@ -7,6 +7,7 @@ from unittest import mock
 import common
 import drive_manager
 import file_rename
+import health_check
 import video_cleanup
 from tests.helpers import JobTestCase
 
@@ -35,7 +36,7 @@ class CommonTest(JobTestCase):
 
     def test_example_config_fits_all_jobs(self):
         example = common.BASE_DIR / "config.example.toml"
-        for job in (drive_manager, file_rename, video_cleanup):
+        for job in (drive_manager, file_rename, health_check, video_cleanup):
             settings = common.load_settings(example, job.__name__, job.Settings)
             self.assertIsInstance(settings, job.Settings)
         self.assertIsInstance(settings.folders[0], Path)

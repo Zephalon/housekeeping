@@ -13,6 +13,7 @@ inbox = "/media/nas/video/inbox"
 series = "/media/nas/video/series"
 other = "/media/nas/video/library"
 # min_age_seconds = 15               # skip files that are still being copied
+# unknown_series = "Unknown Series"  # used if there is no name in front of the episode number
 
 [video_cleanup]
 folders = ["/media/nas/video/library"]
@@ -24,3 +25,17 @@ quarantine = "/media/nas/video/_quarantine"
 # attempts = 2                       # a file is only broken if every attempt says so
 # retry_delay_seconds = 5
 # max_access_errors = 3              # stop after this many in a row, the NAS is probably down
+# report = "/path/to/report.txt"     # lists everything that was found, default: state/video_cleanup.report.txt
+
+[health_check]
+# notify = ["/path/to/command"]      # gets the message as its last argument, but only if something changed
+
+[health_check.max_age_hours]         # report a job if its last run is older than this
+file_rename = 1
+drive_manager = 26
+video_cleanup = 26
+backup = 170
+
+[health_check.min_free_percent]      # report a drive if less than this is free, or if it is missing
+"/" = 10
+"/media/nas" = 5
