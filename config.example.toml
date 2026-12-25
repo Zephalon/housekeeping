@@ -1,0 +1,26 @@
+# Copy to config.toml and adjust the paths. Values that are commented out show the default.
+
+[drive_manager]
+drive = "/media/nas"                 # mount point, the job stops if nothing is mounted here
+folder = "/media/nas/recordings"     # files in this folder are DELETED, oldest first
+required_free_gib = 300
+# max_age_days = 0                   # also delete everything older than this, 0 = off
+# min_age_minutes = 10               # never touch files that are newer than this
+# recursive = false                  # include subfolders
+
+[file_rename]
+inbox = "/media/nas/video/inbox"
+series = "/media/nas/video/series"
+other = "/media/nas/video/library"
+# min_age_seconds = 15               # skip files that are still being copied
+
+[video_cleanup]
+folders = ["/media/nas/video/library"]
+quarantine = "/media/nas/video/_quarantine"
+# move_broken = true                 # false = only report broken files
+# full_scan = false                  # true = decode whole videos, very slow over the network. Also finds small
+#                                    # glitches, so start with move_broken = false
+# min_age_seconds = 20               # skip files that are still being copied
+# attempts = 2                       # a file is only broken if every attempt says so
+# retry_delay_seconds = 5
+# max_access_errors = 3              # stop after this many in a row, the NAS is probably down

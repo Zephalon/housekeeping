@@ -1,69 +1,91 @@
-import time, os, stat, shutil
+"""Deletes the oldest files of a folder until enough space is free on the drive."""
 
-def fileAgeInDays(pathname):
-    return round((time.time() - os.stat(pathname)[stat.ST_MTIME]) / 60 / 60 / 24)
+import shutil
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import NamedTuple
 
-def bytesTo(bytes, to, bsize=1024): 
-    a = {'k' : 1, 'm': 2, 'g' : 3, 't' : 4, 'p' : 5, 'e' : 6 }
-    r = float(bytes)
-    return round(bytes / (bsize ** a[to]), 2)
+from common import JobError, log, run
 
-# setup
-drive_path = '/external_drive' # mount point of the drive
-dir_path = drive_path + '/video' # the directory on the drive
-required_disk_space = 300 # in GiB
-maximum_file_age = 90 # in days, set to 'False' to disable it
+GIB = 1024**3
+DAY = 24 * 60 * 60
 
-total, used, free = shutil.disk_usage(drive_path)
 
-print('Total: %d GiB' % (total // (2**30)))
-print('Used: %d GiB' % (used // (2**30)))
-print('Free: %d GiB' % (free // (2**30)))
-print('Required: %d GiB' % required_disk_space)
+@dataclass(frozen=True)
+class Settings:
+    drive: Path
+    folder: Path
+    required_free_gib: float
+    max_age_days: float = 0  # 0 = never delete because of age
+    min_age_minutes: float = 10
+    recursive: bool = False
 
-free_space = free // (2**30)
-space_to_free =  required_disk_space - free_space
 
-# lists to store files
-files = {}
-files_to_delete = []
-freed_space = 0
+class File(NamedTuple):
+    path: Path
+    size: int
+    age: float  # in seconds
 
-# iterate directory
-for path in os.listdir(dir_path):
-    # check if current path is a file
-    if os.path.isfile(os.path.join(dir_path, path)):
-        files[path] = fileAgeInDays(dir_path + '/' + path)
 
-files = dict(sorted(files.items(), key=lambda item: item[1], reverse=True)) # sort files by age
+def collect_files(settings: Settings) -> list[File]:
+    """Returns all files that may be deleted, oldest first."""
+    now = time.time()
+    files = []
+    for path in settings.folder.rglob("*") if settings.recursive else settings.folder.iterdir():
+        if path.name.startswith(".") or path.is_symlink() or not path.is_file():
+            continue
+        stat = path.stat()
+        files.append(File(path, stat.st_size, now - stat.st_mtime))
+    return sorted(
+        (file for file in files if file.age >= settings.min_age_minutes * 60), key=lambda file: file.age, reverse=True
+    )
 
-# free drive space
-if (space_to_free > 0):
-    print('Disk Space To Be Freed: %d GiB' % space_to_free)
 
-    # mark files for deletion until enough space is freed
-    while(space_to_free > 0):
-        for file_path in files:
-            space_to_free -= bytesTo(os.stat(dir_path + '/' + file_path).st_size, 'g')
-            files_to_delete.append(file_path)
-else:
-    print('Disk Space Left: %d GiB' % abs(space_to_free))
-
-# delete old files
-if (maximum_file_age != False):
+def select_files(files: list[File], bytes_to_free: float, max_age_days: float) -> list[File]:
+    """Picks expired files and, if that is not enough, the oldest others. Expects the oldest file first."""
+    selected = []
     for file in files:
-        if (files[file] >= maximum_file_age):
-            files_to_delete.append(file)
+        expired = max_age_days > 0 and file.age >= max_age_days * DAY
+        if not expired and bytes_to_free <= 0:
+            break
+        selected.append(file)
+        bytes_to_free -= file.size
+    return selected
 
-if (len(files_to_delete)):
-    print('%d Files To Be Deleted:' % len(files_to_delete))
-    print(files_to_delete)
 
-    # entering the danger zone
-    for file_path in files_to_delete:
-        freed_space += bytesTo(os.stat(dir_path + '/' + file_path).st_size, 'g')
-        os.remove(dir_path + '/' + file_path)
+def main(settings: Settings, dry_run: bool) -> str:
+    # Without this check a missing drive would mean cleaning up the system disk
+    if not settings.drive.is_mount():
+        raise JobError(f"{settings.drive} is not mounted")
+    if not settings.folder.resolve().is_relative_to(settings.drive.resolve()):
+        raise JobError(f"{settings.folder} is not on {settings.drive}")
 
-    print('Files Deleted, Space Freed: %d GiB' % freed_space)
-else:
-    print('No Files Deleted.')
+    usage = shutil.disk_usage(settings.drive)
+    required = settings.required_free_gib * GIB
+    if required >= usage.total:
+        raise JobError(f"required_free_gib exceeds the size of the drive ({usage.total / GIB:.0f} GiB)")
+
+    freed = failed = 0
+    for file in select_files(collect_files(settings), required - usage.free, settings.max_age_days):
+        log.info(f"{'Would delete' if dry_run else 'Deleting'} {file.path} "
+                 f"({file.size / GIB:.2f} GiB, {file.age / DAY:.0f} days old)")
+        try:
+            if not dry_run:
+                file.path.unlink()
+            freed += file.size
+        except OSError as error:
+            log.error(f"Could not delete {file.path}: {error}")
+            failed += 1
+
+    if failed:
+        raise JobError(f"{failed} files could not be deleted")
+    free = usage.free + freed
+    if free < required:
+        raise JobError(f"only {free / GIB:.0f} of {settings.required_free_gib:.0f} GiB free, nothing left to delete")
+    return f"{freed / GIB:.1f} GiB deleted, {free / GIB:.0f} GiB free"
+
+
+if __name__ == "__main__":
+    sys.exit(run(__file__, Settings, main))
