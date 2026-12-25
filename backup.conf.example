@@ -1,0 +1,6 @@
+# Copy to backup.conf. Only list what differs from the defaults at the top of backup.sh.
+# The file is run by bash as root, so keep it writable for yourself only.
+
+# BACKUP_DIR="/media/nas/backup/my-server"
+# KEEP=4
+# CHECK_FILES+=("2:/usr/bin/dockerd")
