@@ -35,6 +35,12 @@ quarantine = "/media/nas/video/_quarantine"
 # max_access_errors = 3              # stop after this many in a row, the NAS is probably down
 # report = "/path/to/report.txt"     # lists everything that was found, default: state/video_cleanup.report.txt
 
+[file_backup]
+name = "zigbee2mqtt"
+sources = ["/home/pi/zigbee2mqtt/configuration.yaml", "/home/pi/zigbee2mqtt/database.db"]
+target = "/media/nas/backup/zigbee2mqtt"  # has to exist, so nothing is written if the NAS is missing
+# keep = 14                          # number of archives, one per day
+
 [health_check]
 # notify = ["/path/to/command"]      # gets the message as its last argument, but only if something changed
 
@@ -43,6 +49,7 @@ file_rename = 10                     # does not run at night, see crontab.exampl
 local_inbox = 1
 drive_manager = 26
 video_cleanup = 26
+file_backup = 26
 backup = 170
 
 [health_check.min_free_percent]      # report a drive if less than this is free, or if it is missing

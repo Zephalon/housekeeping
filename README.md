@@ -9,6 +9,7 @@ A collection of scripts that keep my home server (a Raspberry Pi with a NAS) tid
 | [`video_cleanup.py`](video_cleanup.py) | Finds broken videos and moves them to a quarantine folder |
 | [`drive_manager.py`](drive_manager.py) | Deletes the oldest files of a folder until enough space is free |
 | [`backup.sh`](backup.sh) | Writes a verified image of the system disk to the NAS |
+| [`file_backup.py`](file_backup.py) | Packs single files and folders into a small archive on the NAS every day |
 | [`health_check.py`](health_check.py) | Reports jobs that failed or did not run, and drives that are full or missing |
 
 ## Installation
@@ -44,6 +45,7 @@ python3 file_rename.py --dry-run
 python3 local_inbox.py --dry-run
 python3 video_cleanup.py --dry-run
 python3 drive_manager.py --dry-run
+python3 file_backup.py --dry-run
 ```
 
 The first run of `video_cleanup.py` checks every video and can take hours. `backup.sh` has no dry run. Start it once by hand and watch it: `./backup.sh`
@@ -106,6 +108,10 @@ Remembers what it has checked and only looks at new and changed files. A file is
 
 Copies the disk up to the end of its last partition, compares some files in the image with the running system and only then removes old images. To restore, write the image to a disk of at least the same size, for example with Raspberry Pi Imager (*Use custom*).
 
+### file_backup.py
+
+For data that changes often, such as the paired devices of Zigbee2MQTT. Create the `target` folder on the NAS once by hand. The archives keep the full paths: stop the program, run `sudo tar -xzf <archive> -C /` and start it again.
+
 ### health_check.py
 
 Reads the status files of the other jobs and checks the free space. `notify` runs a command of your choice if something changed, with the message as its last argument.
@@ -115,7 +121,7 @@ Reads the status files of the other jobs and checks the free space. `notify` run
 - Settings moved from the scripts to `config.toml`.
 - `drive_manager.py` used to delete **all** files of the folder as soon as space ran short. Replace old copies. Deleting by age is now off by default (`max_age_days`).
 - `file_rename.py` no longer replaces existing files, groups series into folders, handles episode numbers above 99 and only removes `Watch` from the start of a name.
-- `video_cleanup.py`, `backup.sh` and `health_check.py` are new.
+- `video_cleanup.py`, `backup.sh`, `file_backup.py` and `health_check.py` are new.
 
 ## Tests
 
